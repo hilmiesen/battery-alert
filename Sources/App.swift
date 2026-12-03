@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     lazy var monitor = BatteryMonitor(settings: settings)
     private lazy var updater = Updater(settings: settings) { [weak self] in self?.monitor.notifyUpdate($0.version) }
     private var window: NSWindow?
+    private var aboutWindow: NSWindow?
     private var statusItem: StatusItemController?
     private let watchdog = Watchdog()
     private var sigterm: DispatchSourceSignal?
@@ -23,7 +24,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         monitor.onUpdateClick = { [weak self] in self?.updater.checkNow() }
         monitor.start()
         updater.start()
-        statusItem = StatusItemController(monitor: monitor, updater: updater) { [weak self] in self?.showSettings() }
+        statusItem = StatusItemController(monitor: monitor, updater: updater) { [weak self] in self?.showSettings() } openAbout: { [weak self] in self?.showAbout() }
         // SIGTERM'de de ses seviyesi geri alınsın.
         signal(SIGPIPE, SIG_IGN)
         watchdog.start()
@@ -61,6 +62,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    /// Sürüm ve telif bilgisi Info.plist'ten gelir.
+    func showAbout() {
+        if aboutWindow == nil {
+            let w = NSWindow(contentViewController: AboutView.controller())
+            w.title = ""
+            w.styleMask = [.titled, .closable]
+            w.isReleasedWhenClosed = false
+            w.delegate = self
+            w.center()
+            aboutWindow = w
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        aboutWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // Pencere kapanınca içeriğiyle birlikte bırakılır; boşalan bellek sisteme geri verilir.
+    func windowWillClose(_ n: Notification) {
+        guard let w = n.object as? NSWindow else { return }
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            w.contentViewController = nil
+            if w === self.window { self.window = nil }
+            if w === self.aboutWindow { self.aboutWindow = nil }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1) { _ = malloc_zone_pressure_relief(nil, 0) }
+        }
+    }
+
     // Sistem Ayarları'ndan dönünce izin durumlarını tazele.
     func windowDidBecomeKey(_ n: Notification) {
         settings.refreshLogin()
@@ -75,12 +103,14 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     private let monitor: BatteryMonitor
     private let updater: Updater
     private let openSettings: () -> Void
+    private let openAbout: () -> Void
     private var subs = Set<AnyCancellable>()
 
-    init(monitor: BatteryMonitor, updater: Updater, openSettings: @escaping () -> Void) {
+    init(monitor: BatteryMonitor, updater: Updater, openSettings: @escaping () -> Void, openAbout: @escaping () -> Void) {
         self.monitor = monitor
         self.updater = updater
         self.openSettings = openSettings
+        self.openAbout = openAbout
         super.init()
         let menu = NSMenu()
         menu.delegate = self
@@ -142,17 +172,7 @@ final class StatusItemController: NSObject, NSMenuDelegate {
     @objc private func checkUpdates() { updater.checkNow() }
     @objc private func unmute() { monitor.unmute() }
     @objc private func mute(_ sender: NSMenuItem) { monitor.mute(minutes: sender.tag) }
-    /// Sürüm ve telif bilgisi Info.plist'ten gelir.
-    @objc private func about() {
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        NSApp.activate(ignoringOtherApps: true)
-        NSApp.orderFrontStandardAboutPanel(options: [
-            .applicationVersion: "Version \(version)", .version: "",
-            .credits: NSAttributedString(string: "Sound and visual alerts when your battery runs low.", attributes: [
-                .font: NSFont.systemFont(ofSize: NSFont.smallSystemFontSize), .foregroundColor: NSColor.labelColor,
-                .paragraphStyle: { let p = NSMutableParagraphStyle(); p.alignment = .center; return p }()])
-        ])
-    }
+    @objc private func about() { openAbout() }
     @objc private func settings() { openSettings() }
     @objc private func quit() { NSApp.terminate(nil) }
 }
