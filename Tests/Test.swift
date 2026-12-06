@@ -21,6 +21,16 @@ import SwiftUI
         check(AlertEngine.isContinuous(percent: 3, onBattery: true, threshold: 5, continuousAt: 3)
               && !AlertEngine.isContinuous(percent: 4, onBattery: true, threshold: 5, continuousAt: 3), "aralık seçimi")
 
+        var ew = EarlyWarningEngine()
+        func early(_ p: Int, bat: Bool = true, mute: Bool = false, on: Bool = true) -> Bool {
+            ew.evaluate(percent: p, onBattery: bat, muted: mute, enabled: on, level: 20)
+        }
+        check([25, 21].allSatisfy { !early($0) } && early(20) && ![19, 15, 5].contains { early($0) }, "erken uyarı bir kez")
+        check(!early(18, bat: false) && early(18), "erken uyarı şarjla sıfırlanır")
+        ew = EarlyWarningEngine()
+        check(!early(20, on: false) && !early(19, mute: true) && early(19), "erken uyarı kapalı/susturulmuşken çıkmaz, sonra çıkar")
+        check(BatteryState.earlyWarningBody(minutesLeft: 70) == "About 1 hr 10 min left. Plug in your Mac soon."
+              && BatteryState.earlyWarningBody(minutesLeft: nil) == "Plug in your Mac soon.", "erken uyarı metni")
         check(BatteryState.notificationBody(percent: 4, minutesLeft: 12) == "Battery at 4%, about 12 min left — plug in now!", "bildirimde süre")
         check(BatteryState.notificationBody(percent: 4, minutesLeft: nil) == "Battery at 4% — plug in now!", "tahmin yoksa yalnızca yüzde")
         let onBat = BatteryState(percent: 42, onBattery: true, charging: false)
@@ -75,14 +85,15 @@ import SwiftUI
         let suite = "piluyari.test"; let d = UserDefaults(suiteName: suite)!; d.removePersistentDomain(forName: suite)
         let s = AppSettings(defaults: d)
         check([s.threshold, s.continuousAt, s.interval, s.criticalInterval, s.repeatCount, s.volume] as [Int] == ([10, 5, 30, 15, 3, 80] as [Int])
-              && s.sound == "Glass", "varsayılanlar")
+              && s.sound == "Glass" && s.earlyWarning && s.earlyLevel == 20, "varsayılanlar")
         s.threshold = 2
         check(s.continuousAt == 2, "sınır eşiği aşamaz")
-        s.sound = "Ping"; s.soundEnabled = false; s.continuousSound = false
+        s.sound = "Ping"; s.soundEnabled = false; s.continuousSound = false; s.earlyWarning = false; s.earlyLevel = 35
         let s2 = AppSettings(defaults: d)
-        check(s2.threshold == 2 && s2.continuousAt == 2 && s2.sound == "Ping" && !s2.soundEnabled, "ayarlar kalıcı")
+        check(s2.threshold == 2 && s2.continuousAt == 2 && s2.sound == "Ping" && !s2.soundEnabled
+              && !s2.earlyWarning && s2.earlyLevel == 35, "ayarlar kalıcı")
         s.restoreDefaults()
-        check(s.threshold == 10 && s.continuousAt == 5 && s.soundEnabled, "varsayılanlara dön")
+        check(s.threshold == 10 && s.continuousAt == 5 && s.soundEnabled && s.earlyWarning && s.earlyLevel == 20, "varsayılanlara dön")
         s.soundEnabled = false; s.continuousSound = false
         let quiet = BatteryMonitor(settings: s), before = OutputDevice.current?.volume
         quiet.playAlarm(percent: 1)
@@ -139,7 +150,7 @@ import SwiftUI
 
         _ = NSApplication.shared
         let v = NSHostingView(rootView: SettingsView(settings: s, monitor: BatteryMonitor(settings: s)))
-        v.frame = NSRect(x: 0, y: 0, width: 460, height: 680)
+        v.frame = NSRect(x: 0, y: 0, width: 460, height: 760)
         let w = NSWindow(contentRect: v.frame, styleMask: [.titled], backing: .buffered, defer: false)
         w.contentView = v
         w.isReleasedWhenClosed = false
@@ -169,6 +180,17 @@ import SwiftUI
             b.performClick(nil); b.performClick(nil); check(!b.isOpen, "ikinci tıklama kapatır")
             b.performClick(nil); w.orderOut(nil); w.close(); check(!b.isOpen, "pencere kapanınca kapanır")
         }
+        let ep = EarlyWarningPanel()
+        ep.show(percent: 20, minutesLeft: 70)
+        check(ep.isShown && ep.panel?.level == .floating && ep.panel?.isVisible == true, "erken uyarı penceresi üstte açılır")
+        if let cv = ep.panel?.contentView, let r = cv.bitmapImageRepForCachingDisplay(in: cv.bounds) {
+            cv.cacheDisplay(in: cv.bounds, to: r)
+            try? r.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: "build/erken-uyari.png"))
+        }
+        try? await Task.sleep(for: .seconds(1))
+        check(ep.isShown, "erken uyarı penceresi kendiliğinden kapanmaz")
+        ep.close()
+        check(!ep.isShown, "Dismiss pencereyi kapatır")
         let sample = NSHostingView(rootView: InfoBalloon(title: Info.continuous.title, text: Info.continuous.text))
         sample.frame = NSRect(origin: .zero, size: sample.fittingSize)
         if let r = sample.bitmapImageRepForCachingDisplay(in: sample.bounds) {

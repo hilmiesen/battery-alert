@@ -12,6 +12,10 @@ struct SettingsView: View {
                 Stepper(value: $settings.continuousAt, in: 0...settings.threshold) {
                     InfoLabel(info: .continuous, value: "\(settings.continuousAt)%")
                 }
+                Toggle(isOn: $settings.earlyWarning) { InfoLabel(info: .earlyWarning) }
+                Stepper(value: $settings.earlyLevel, in: 5...90, step: 5) {
+                    InfoLabel(info: .earlyLevel, value: "\(settings.earlyLevel)%")
+                }.disabled(!settings.earlyWarning)
             }
             Section("Intervals") {
                 Stepper(value: $settings.interval, in: 5...300, step: 5) { InfoLabel(info: .interval, value: "\(settings.interval) sec") }
@@ -67,6 +71,6 @@ struct SettingsView: View {
             }
         }
         .formStyle(.grouped)
-        .frame(width: 460, height: 680)
+        .frame(width: 460, height: 760)
     }
 }

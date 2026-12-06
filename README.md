@@ -10,6 +10,7 @@ Written in Swift and SwiftUI, with no third-party dependencies.
 - **Low battery alerts:** one alert for each new drop at or below the threshold (default 10%).
 - **Critical alerts:** repeated at or below the critical level (default 5%, every 15 seconds) until you plug in or mute.
 - **Hard to miss:** a notification with the estimated time left, plus an alarm sound. If the Mac is muted or quiet, the volume is raised during the alarm and then restored.
+- **Early warning:** a window at 20% (adjustable) that stays on screen until you dismiss it or plug in. Shown once per discharge and can be turned off in Settings.
 - **Sound control:** sound for all alerts, only for critical alerts, or none.
 - **Insufficient charging alert:** warns when the battery keeps draining while plugged in.
 - **Colored menu bar icon** with the battery percentage, sized like the system icon.

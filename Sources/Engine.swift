@@ -24,6 +24,19 @@ struct AlertEngine {
     }
 }
 
+/// Erken uyarı: pil gücündeyken seviyeye inince bir kez; şarja takılınca sıfırlanır.
+/// Susturulmuşken işaretlenmez, susturma bitince gösterilir.
+struct EarlyWarningEngine {
+    private(set) var shown = false
+
+    mutating func evaluate(percent: Int, onBattery: Bool, muted: Bool, enabled: Bool, level: Int) -> Bool {
+        guard onBattery else { shown = false; return false }
+        guard enabled, !muted, !shown, percent <= level else { return false }
+        shown = true
+        return true
+    }
+}
+
 struct BatteryState: Equatable {
     var percent: Int
     var onBattery: Bool
@@ -42,6 +55,9 @@ struct BatteryState: Equatable {
     static func notificationBody(percent: Int, minutesLeft: Int?) -> String {
         let left = minutesLeft.map { ", about \(longTime($0)) left" } ?? ""
         return "Battery at \(percent)%\(left) — plug in now!"
+    }
+    static func earlyWarningBody(minutesLeft: Int?) -> String {
+        (minutesLeft.map { "About \(longTime($0)) left. " } ?? "") + "Plug in your Mac soon."
     }
     static func notificationTitle(percent: Int, continuousAt: Int) -> String {
         percent <= continuousAt ? "⚠️ Battery Critically Low" : "⚠️ Battery Low"

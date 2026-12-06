@@ -98,12 +98,14 @@ struct InfoIcon: NSViewRepresentable {
 }
 
 enum Info: CaseIterable {
-    case threshold, continuous, interval, criticalInterval, soundEnabled, continuousSound, sound, repeatCount, volume, login, updates, defaults
+    case threshold, continuous, earlyWarning, earlyLevel, interval, criticalInterval, soundEnabled, continuousSound, sound, repeatCount, volume, login, updates, defaults
 
     var title: String {
         switch self {
         case .threshold: "Alert Threshold"
         case .continuous: "Critical Alert"
+        case .earlyWarning: "Early Warning"
+        case .earlyLevel: "Early Warning Level"
         case .interval: "Check Interval"
         case .criticalInterval: "Critical Alert Interval"
         case .soundEnabled: "Sound Alerts"
@@ -120,6 +122,8 @@ enum Info: CaseIterable {
         switch self {
         case .threshold: "On battery power, alerts start at or below this percentage. You are alerted once for each new drop. Default: 10%"
         case .continuous: "On battery power, at or below this percentage the alert keeps repeating until you plug in or mute it. Cannot be higher than Alert Threshold. Default: 5%"
+        case .earlyWarning: "On battery power, shows a window once when the battery drops to the early warning level. The window stays until you dismiss it or plug in. Separate from the other alerts. Default: On"
+        case .earlyLevel: "The battery percentage that shows the early warning window. Default: 20%"
         case .interval: "How often the battery level is checked, in seconds. A lower value detects drops sooner. Default: 30 sec"
         case .criticalInterval: "How often the critical alert repeats, in seconds. If the alarm is longer than this, it finishes first. Default: 15 sec"
         case .soundEnabled: "When on, all alerts play a sound. When off, only a notification is shown. Default: On"
@@ -129,7 +133,7 @@ enum Info: CaseIterable {
         case .volume: "If your Mac is muted or quieter than this, the volume is raised to this level during an alert, then restored. A higher volume is left unchanged. Default: 80%"
         case .login: "When on, Battery Alert starts automatically when you log in to your Mac."
         case .updates: "Checks GitHub for a new version once a day and shows a silent notification. Nothing is downloaded until you confirm. Default: On"
-        case .defaults: "Resets thresholds, intervals, sound and update settings to their original values. Launch at Login is not changed."
+        case .defaults: "Resets thresholds, early warning, intervals, sound and update settings to their original values. Launch at Login is not changed."
         }
     }
 }

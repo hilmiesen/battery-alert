@@ -15,6 +15,8 @@ final class BatteryMonitor: NSObject, ObservableObject, UNUserNotificationCenter
     let player = AlarmPlayer()
     private var engine = AlertEngine()
     private var weakCharger = WeakChargerEngine()
+    private var early = EarlyWarningEngine()
+    let earlyPanel = EarlyWarningPanel()
     private var timer: Timer?
     private var muteTimer: Timer?
     private var lastTick = Date.distantPast
@@ -54,6 +56,7 @@ final class BatteryMonitor: NSObject, ObservableObject, UNUserNotificationCenter
         settings.onChange = { [weak self] in
             guard let self else { return }
             if !self.settings.soundAllowed(percent: self.battery?.percent ?? 100) { self.player.stop() }   // Kapatılınca çalan alarmı kes.
+            if !self.settings.earlyWarning { self.earlyPanel.close() }
             self.reschedule()
         }
         tick()
@@ -79,6 +82,8 @@ final class BatteryMonitor: NSObject, ObservableObject, UNUserNotificationCenter
         }
         if let b, !b.onBattery {
             engine.reset()
+            early = EarlyWarningEngine()
+            earlyPanel.close()
             if wasOnBattery { player.stop() }   // Şarja takıldı: çalan alarmı kes.
         }
     }
@@ -90,6 +95,13 @@ final class BatteryMonitor: NSObject, ObservableObject, UNUserNotificationCenter
            engine.evaluate(percent: b.percent, onBattery: b.onBattery, muted: isMuted,
                            threshold: settings.threshold, continuousAt: settings.continuousAt) {
             alert(b)
+        } else if let b = battery,
+                  early.evaluate(percent: b.percent, onBattery: b.onBattery, muted: isMuted,
+                                 enabled: settings.earlyWarning, level: settings.earlyLevel) {
+            // Aynı kontrolde düşük pil uyarısı çıktıysa erken uyarı bir sonrakine kalır (üst üste ses olmasın).
+            log.notice("Erken uyarı: %\(b.percent, privacy: .public)")
+            earlyPanel.show(percent: b.percent, minutesLeft: b.minutesLeft)
+            playAlarm(percent: b.percent)
         }
         if let b = battery {
             // 50 mA altı ölçüm gürültüsü / dolu pilde bekleme sayılır.

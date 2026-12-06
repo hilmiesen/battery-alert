@@ -17,6 +17,9 @@ final class AppSettings: ObservableObject {
     @Published var repeatCount: Int { didSet { save("tekrar", repeatCount) } }
     @Published var volume: Int { didSet { save("uyariSesi", volume) } }
     @Published var autoUpdateCheck: Bool { didSet { save("otoGuncelleme", autoUpdateCheck) } }
+    /// Ana eşikten bağımsız, kapatılana kadar kalan erken uyarı penceresi.
+    @Published var earlyWarning: Bool { didSet { save("erkenUyari", earlyWarning) } }
+    @Published var earlyLevel: Int { didSet { save("erkenSeviye", earlyLevel) } }
     @Published private(set) var loginStatus = SMAppService.mainApp.status
     @Published var loginError: String?
 
@@ -38,6 +41,8 @@ final class AppSettings: ObservableObject {
         repeatCount = int("tekrar", 3, 1...10)
         autoUpdateCheck = defaults.object(forKey: "otoGuncelleme") as? Bool ?? true
         volume = int("uyariSesi", 80, 10...100)
+        earlyWarning = defaults.object(forKey: "erkenUyari") as? Bool ?? true
+        earlyLevel = int("erkenSeviye", 20, 5...90)
     }
 
     /// 1.2.7 ve öncesinin kimliği.
@@ -61,7 +66,7 @@ final class AppSettings: ObservableObject {
     func restoreDefaults() {
         threshold = 10; continuousAt = 5; interval = 30; criticalInterval = 15
         soundEnabled = true; continuousSound = true; sound = "Glass"; repeatCount = 3; volume = 80
-        autoUpdateCheck = true
+        autoUpdateCheck = true; earlyWarning = true; earlyLevel = 20
     }
 
     var launchAtLogin: Bool { loginStatus == .enabled || loginStatus == .requiresApproval }
